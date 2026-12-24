@@ -2,7 +2,7 @@
 import {
   $, clamp, clampInt, clean, free,
   WORLD, MAX_PLAYERS, CHAT_MAX, NAME_MAX, CHAT_MIN_GAP, TYPING_MIN_GAP,
-  DIRS, EMOTES, PEER_PREFIX, CAT_COLORS, PLAZA
+  DIRS, EMOTES, PEER_PREFIX, ICE_SERVERS, CAT_COLORS, PLAZA
 } from './config.js';
 import { S, look, savePrefs, inviteUrl } from './state.js';
 import {
@@ -271,6 +271,88 @@ function setInfo(text, isError) {
   el.classList.toggle('error', !!isError);
 }
 
+const JOIN_TIMEOUT = 26000;
+const CONNECT_ATTEMPT_MS = 10000;
+const MAX_CONNECT_ATTEMPTS = 2;
+const HOST_OPEN_TIMEOUT = 15000;
+
+function peerOptions() {
+  return {debug: 0, config: {iceServers: ICE_SERVERS}};
+}
+
+function joinAsGuest(mySession, code, name) {
+  let attempt = 0;
+  let everOpened = false;
+
+  const stop = () => {
+    S.joining = false;
+    setLobbyBusy(false);
+    destroyPeer();
+  };
+
+  const connect = () => {
+    if (mySession !== S.session || S.joined || !S.joining) return;
+    attempt++;
+    const prev = S.hostConn;
+    S.hostConn = null;
+    if (prev) {
+      try { prev.close(); } catch (e) {}
+    }
+    let conn = null;
+    try {
+      conn = S.peer.connect(PEER_PREFIX + code, {reliable: true});
+    } catch (e) {}
+    if (!conn) {
+      stop();
+      setInfo('Gagal membuat koneksi ke host. Coba lagi.', true);
+      return;
+    }
+    S.hostConn = conn;
+    const attemptTimer = setTimeout(() => {
+      if (mySession !== S.session || S.hostConn !== conn || !S.joining) return;
+      if (!conn.open && attempt < MAX_CONNECT_ATTEMPTS) connect();
+    }, CONNECT_ATTEMPT_MS);
+    const retry = () => {
+      clearTimeout(attemptTimer);
+      if (mySession !== S.session || S.hostConn !== conn || !S.joining) return;
+      if (attempt < MAX_CONNECT_ATTEMPTS) connect();
+    };
+    conn.on('open', () => {
+      if (mySession !== S.session || S.hostConn !== conn) return;
+      clearTimeout(attemptTimer);
+      everOpened = true;
+      setInfo('Terhubung ke host, menunggu jawaban...');
+      conn.send({t: 'join', name, look: {...look}});
+    });
+    conn.on('data', raw => {
+      if (mySession !== S.session || S.hostConn !== conn) return;
+      onGuestData(raw);
+    });
+    conn.on('close', () => {
+      if (mySession !== S.session || S.hostConn !== conn) return;
+      if (S.joined) returnToLobby('Host menutup room.');
+      else retry();
+    });
+    conn.on('error', () => {});
+    conn.on('iceStateChanged', state => {
+      if (state === 'failed' && !conn.open) retry();
+    });
+  };
+
+  clearTimeout(S.joinTimer);
+  S.joinTimer = setTimeout(() => {
+    if (mySession !== S.session || S.joined || !S.joining) return;
+    stop();
+    setInfo(
+      everOpened
+        ? 'Host tidak merespons. Cek kode room dan coba lagi.'
+        : 'Tidak tersambung langsung ke host. Jaringan kamu mungkin membatasi koneksi P2P, misalnya data seluler. Coba jaringan Wi-Fi yang sama atau jaringan lain.',
+      true
+    );
+  }, JOIN_TIMEOUT);
+  connect();
+}
+
 function start(host) {
   if (S.joining || S.joined) return;
   if (!window.Peer) {
@@ -301,8 +383,9 @@ function start(host) {
   S.session++;
   const mySession = S.session;
 
+  let openTimer = 0;
   try {
-    S.peer = host ? new Peer(PEER_PREFIX + code, {debug: 0}) : new Peer(undefined, {debug: 0});
+    S.peer = host ? new Peer(PEER_PREFIX + code, peerOptions()) : new Peer(undefined, peerOptions());
   } catch (e) {
     S.joining = false;
     setLobbyBusy(false);
@@ -310,9 +393,32 @@ function start(host) {
     return;
   }
 
+  openTimer = setTimeout(() => {
+    if (mySession !== S.session || S.joined || !S.joining) return;
+    S.joining = false;
+    setLobbyBusy(false);
+    destroyPeer();
+    setInfo(
+      host
+        ? 'Gagal membuat room. Cek koneksi internet lalu coba lagi.'
+        : 'Gagal tersambung ke jaringan. Cek koneksi internet lalu coba lagi.',
+      true
+    );
+  }, HOST_OPEN_TIMEOUT);
+
+  S.peer.on('disconnected', () => {
+    if (mySession !== S.session) return;
+    setTimeout(() => {
+      if (mySession !== S.session || !S.peer || S.peer.destroyed) return;
+      try { S.peer.reconnect(); } catch (e) {}
+    }, 800);
+  });
+
   S.peer.on('error', err => {
     if (mySession !== S.session) return;
+    clearTimeout(openTimer);
     const type = err && err.type ? err.type : 'jaringan';
+    const offline = type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed';
     if (!S.joined) {
       S.joining = false;
       setLobbyBusy(false);
@@ -320,6 +426,7 @@ function start(host) {
       setInfo(
         type === 'unavailable-id' ? 'Kode room sudah dipakai. Coba buat room lagi.' :
         type === 'peer-unavailable' ? 'Room dengan kode itu tidak ditemukan. Cek kodenya ya.' :
+        offline ? 'Gagal tersambung ke jaringan. Cek koneksi internet lalu coba lagi.' :
         'Gagal tersambung (' + type + '). Cek koneksi lalu coba lagi.',
         true
       );
@@ -330,6 +437,7 @@ function start(host) {
 
   S.peer.on('open', id => {
     if (mySession !== S.session) return;
+    clearTimeout(openTimer);
     S.me = id;
     if (host) {
       S.players = {};
@@ -338,31 +446,8 @@ function start(host) {
       enterGame();
       S.peer.on('connection', conn => setupHostConn(conn));
     } else {
-      S.hostConn = S.peer.connect(PEER_PREFIX + code, {reliable: true});
-      S.hostConn.on('open', () => {
-        if (mySession !== S.session) return;
-        S.hostConn.send({t: 'join', name, look: {...look}});
-      });
-      S.hostConn.on('data', raw => { if (mySession === S.session) onGuestData(raw); });
-      S.hostConn.on('close', () => {
-        if (mySession !== S.session) return;
-        if (S.joined) returnToLobby('Host menutup room.');
-        else if (S.joining) {
-          S.joining = false;
-          setLobbyBusy(false);
-          destroyPeer();
-          setInfo('Room tertutup sebelum kamu bergabung.', true);
-        }
-      });
-      S.hostConn.on('error', () => {});
-      clearTimeout(S.joinTimer);
-      S.joinTimer = setTimeout(() => {
-        if (mySession !== S.session || S.joined || !S.joining) return;
-        S.joining = false;
-        setLobbyBusy(false);
-        destroyPeer();
-        setInfo('Host tidak merespons. Cek kode room dan coba lagi.', true);
-      }, 12000);
+      setInfo('Menyambungkan langsung ke host...');
+      joinAsGuest(mySession, code, name);
     }
   });
 }

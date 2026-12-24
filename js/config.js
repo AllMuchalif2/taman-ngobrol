@@ -20,6 +20,14 @@ const EMOTES = ['jump', 'heart', 'sleep', 'sit'];
 const STORAGE_KEY = 'taman-ngobrol-v1';
 const PEER_PREFIX = 'tmn-';
 
+// STUN only: helps peers find each other's public address. Traffic stays peer-to-peer.
+const ICE_SERVERS = [
+  {urls: 'stun:stun.l.google.com:19302'},
+  {urls: 'stun:stun1.l.google.com:19302'},
+  {urls: 'stun:stun.cloudflare.com:3478'},
+  {urls: 'stun:stun.nextcloud.com:3478'}
+];
+
 const COLORS = {
   grass: '#78ad58', grassDark: '#67984b', grassLight: '#86bd64',
   path: '#d8be8d', pathDark: '#c2a878', water: '#4f9fc9', waterRim: '#cfc6b0', ripple: '#8ad0eb',
@@ -83,6 +91,6 @@ function free(x, y) {
 export {
   $, clamp, clampInt, clean, hash2, free,
   WORLD, MAX_PLAYERS, CHAT_MAX, NAME_MAX, MOVE_INTERVAL, CHAT_MIN_GAP, TYPING_MIN_GAP,
-  SPEED, FOOT, DIRS, EMOTES, STORAGE_KEY, PEER_PREFIX, COLORS, CAT_COLORS,
+  SPEED, FOOT, DIRS, EMOTES, STORAGE_KEY, PEER_PREFIX, ICE_SERVERS, COLORS, CAT_COLORS,
   PATHS, POND, BRIDGE, PLAZA, CAMPFIRE, PICNIC, FOUNTAIN, TREES, BENCHES, SOLIDS
 };
