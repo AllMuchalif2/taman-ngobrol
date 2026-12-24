@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Taman Ngobrol: ruang obrolan pixel di taman untuk berkumpul lewat kode room, tanpa akun.">
+<title>Taman Ngobrol</title>
+<link rel="icon" href="data:,">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" defer></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/lobby.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="Peta taman Taman Ngobrol yang bergerak sebagai latar"></canvas>
+
+<main id="lobby" aria-labelledby="title">
+  <form class="card" id="lobbyForm" novalidate>
+    <h1 id="title">Taman Ngobrol</h1>
+    <p class="lead">Kucing pixel, taman kecil, dan obrolan ringan bareng teman.</p>
+
+    <div class="card-top">
+      <canvas id="preview" width="64" height="64" role="img" aria-label="Pratinjau kucing kamu"></canvas>
+      <div class="field">
+        <label for="name">Nama</label>
+        <input id="name" maxlength="12" autocomplete="nickname" placeholder="Tamu">
+      </div>
+    </div>
+
+    <div class="field-row">
+      <fieldset>
+        <legend>Warna bulu</legend>
+        <div class="chips">
+          <label class="chip"><input class="sr-only" type="radio" name="color" value="0" checked><span class="chip-face"><i class="swatch" style="background:#e39042"></i>Oren</span></label>
+          <label class="chip"><input class="sr-only" type="radio" name="color" value="1"><span class="chip-face"><i class="swatch" style="background:#ead6b7"></i>Krem</span></label>
+          <label class="chip"><input class="sr-only" type="radio" name="color" value="2"><span class="chip-face"><i class="swatch" style="background:#8d96a0"></i>Abu</span></label>
+          <label class="chip"><input class="sr-only" type="radio" name="color" value="3"><span class="chip-face"><i class="swatch" style="background:#3b3942"></i>Gelap</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Pola bulu</legend>
+        <div class="chips">
+          <label class="chip"><input class="sr-only" type="radio" name="pattern" value="0" checked><span class="chip-face">Solid</span></label>
+          <label class="chip"><input class="sr-only" type="radio" name="pattern" value="1"><span class="chip-face">Tabby</span></label>
+          <label class="chip"><input class="sr-only" type="radio" name="pattern" value="2"><span class="chip-face">Calico</span></label>
+          <label class="chip"><input class="sr-only" type="radio" name="pattern" value="3"><span class="chip-face">Tuxedo</span></label>
+        </div>
+      </fieldset>
+    </div>
+    <fieldset>
+      <legend>Aksesori</legend>
+      <div class="chips">
+        <label class="chip"><input class="sr-only" type="radio" name="acc" value="0" checked><span class="chip-face">Tanpa</span></label>
+        <label class="chip"><input class="sr-only" type="radio" name="acc" value="1"><span class="chip-face">Topi Jerami</span></label>
+        <label class="chip"><input class="sr-only" type="radio" name="acc" value="2"><span class="chip-face">Traffic Cone</span></label>
+        <label class="chip"><input class="sr-only" type="radio" name="acc" value="3"><span class="chip-face">Kacamata Hitam</span></label>
+        <label class="chip"><input class="sr-only" type="radio" name="acc" value="4"><span class="chip-face">Masker</span></label>
+      </div>
+    </fieldset>
+
+    <button id="make" type="button" class="primary">Buat room baru</button>
+    <div class="or"><span>atau gabung ke room</span></div>
+    <div class="field">
+      <label for="code">Kode room</label>
+      <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Contoh: K4T2MN">
+    </div>
+    <button id="join" type="button">Gabung room</button>
+    <p id="info" class="info" role="status" aria-live="polite"></p>
+    <p class="muted">Kode room hanya untuk orang yang kamu percaya. Koneksi P2P antar perangkat, jadi alamat IP bisa terlihat oleh peserta lain.</p>
+  </form>
+</main>
+
+<div id="game" hidden>
+  <div class="hud-left" role="group" aria-label="Menu permainan">
+    <button id="menuBtn" type="button" class="hud-btn" aria-label="Menu" aria-expanded="false" aria-controls="menuPanel"><i class="fa-solid fa-bars" aria-hidden="true"></i><span class="btn-label">Menu</span></button>
+    <button id="chatBtn" type="button" class="hud-btn" aria-label="Obrolan" aria-expanded="false" aria-controls="chatPanel"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i><span class="btn-label">Obrolan</span><span id="unread" class="badge" hidden>0</span></button>
+    <button id="playersBtn" type="button" class="hud-btn" aria-label="Daftar pemain" aria-expanded="false" aria-controls="playersPanel"><i class="fa-solid fa-user-group" aria-hidden="true"></i><span class="btn-label">Pemain</span></button>
+  </div>
+  <div class="hud-right" role="group" aria-label="Peta">
+    <button id="mapBtn" type="button" class="hud-btn" aria-label="Peta" aria-pressed="true" aria-controls="minimap"><i class="fa-solid fa-map" aria-hidden="true"></i><span class="btn-label">Peta</span></button>
+  </div>
+  <canvas id="minimap" width="160" height="107" role="img" aria-label="Minimap posisi pemain di taman"></canvas>
+
+  <section id="menuPanel" class="panel" aria-labelledby="menuTitle" hidden inert>
+    <div class="panel-head">
+      <h2 id="menuTitle">Menu</h2>
+      <button id="menuClose" type="button" class="panel-close" aria-label="Tutup menu"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div id="hostRules" class="panel-block" hidden>
+      <h3>Peraturan host</h3>
+      <div class="field">
+        <label for="invite">Tautan undangan</label>
+        <input id="invite" readonly>
+      </div>
+      <div class="row">
+        <button id="copyInvite" type="button" class="primary"><i class="fa-solid fa-link" aria-hidden="true"></i>Salin tautan</button>
+        <button id="lockBtn" type="button" aria-pressed="false"><i id="lockIcon" class="fa-solid fa-lock" aria-hidden="true"></i><span id="lockText">Kunci room</span></button>
+      </div>
+      <p class="muted">Kunci room mencegah tamu baru bergabung.</p>
+      <div class="field">
+        <label for="menuCode">Kode room</label>
+        <input id="menuCode" readonly>
+      </div>
+      <button id="copyCode" type="button"><i class="fa-solid fa-copy" aria-hidden="true"></i>Salin kode</button>
+    </div>
+    <button id="leaveBtn" type="button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Keluar room</button>
+  </section>
+
+  <section id="chatPanel" class="panel panel-chat" aria-labelledby="chatTitle" hidden inert>
+    <div class="panel-head">
+      <h2 id="chatTitle">Obrolan</h2>
+      <button id="chatClose" type="button" class="panel-close" aria-label="Tutup obrolan"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div id="hist" aria-live="polite"><p id="line-empty" class="muted">Belum ada pesan. Mulai dari sapaan singkat.</p></div>
+    <form id="chatForm" autocomplete="off">
+      <div class="chat-row">
+        <label class="chat-label" for="msg">Pesan</label>
+        <input id="msg" maxlength="100" placeholder="Tulis pesan" enterkeyhint="send">
+        <button type="submit" class="primary send-btn" aria-label="Kirim"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span class="btn-label">Kirim</span></button>
+      </div>
+    </form>
+  </section>
+
+  <section id="playersPanel" class="panel" aria-labelledby="playersTitle" hidden inert>
+    <div class="panel-head">
+      <h2 id="playersTitle">Pemain <span id="count2"></span></h2>
+      <button id="playersClose" type="button" class="panel-close" aria-label="Tutup daftar pemain"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div id="players"></div>
+  </section>
+
+  <div class="actions-dock" role="group" aria-label="Aksi cepat">
+    <button type="button" class="emote action-btn" data-emote="jump" aria-label="Lompat-lompat" aria-keyshortcuts="1"><i class="fa-solid fa-angles-up" aria-hidden="true"></i><span>Lompat-lompat</span><kbd class="key-hint" aria-hidden="true">1</kbd></button>
+    <button type="button" class="emote action-btn" data-emote="heart" aria-label="Hati" aria-keyshortcuts="2"><i class="fa-solid fa-heart" aria-hidden="true"></i><span>Hati</span><kbd class="key-hint" aria-hidden="true">2</kbd></button>
+    <button type="button" class="emote action-btn" data-emote="sleep" aria-label="Tidur" aria-keyshortcuts="3"><i class="fa-solid fa-moon" aria-hidden="true"></i><span>Tidur</span><kbd class="key-hint" aria-hidden="true">3</kbd></button>
+    <button type="button" class="emote action-btn" data-emote="sit" id="sitBtn" aria-pressed="false" aria-label="Duduk" aria-keyshortcuts="4"><i class="fa-solid fa-couch" aria-hidden="true"></i><span>Duduk</span><kbd class="key-hint" aria-hidden="true">4</kbd></button>
+  </div>
+
+  <div id="analog" class="analog" role="group" aria-label="Kontrol gerak sentuh">
+    <i class="fa-solid fa-chevron-up analog-arrow up" aria-hidden="true"></i>
+    <i class="fa-solid fa-chevron-down analog-arrow down" aria-hidden="true"></i>
+    <i class="fa-solid fa-chevron-left analog-arrow left" aria-hidden="true"></i>
+    <i class="fa-solid fa-chevron-right analog-arrow right" aria-hidden="true"></i>
+    <div id="analogStick" class="analog-stick" aria-hidden="true"></div>
+  </div>
+</div>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+<footer class="sr-only">Taman Ngobrol, taman obrolan pixel tanpa akun.</footer>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

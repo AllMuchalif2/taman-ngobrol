@@ -1,0 +1,103 @@
+.panel {
+  position: fixed;
+  top: 68px;
+  right: 12px;
+  z-index: 45;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--panel-strong);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .3);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.panel-head h2 { margin: 0; font-size: 17px; }
+.panel h3 { margin: 0; font-size: 14px; }
+.panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.panel button i { font-size: 14px; line-height: 1; }
+
+.panel-close {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  flex: none;
+}
+
+.panel-block { display: grid; gap: 10px; }
+.panel-block[hidden] { display: none !important; }
+
+.panel .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.panel .row button { flex: 1 1 120px; }
+.panel input[readonly] { background: #e9dfcc; }
+
+#leaveBtn {
+  width: 100%;
+  border-color: #c8543f;
+  color: #ffd9a0;
+}
+#leaveBtn:hover { background: rgba(200, 84, 63, .28); border-color: #ffd9a0; }
+
+.panel-chat {
+  height: min(460px, calc(100dvh - 84px));
+  overflow: hidden;
+}
+
+#hist {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 4px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+#line-empty { margin: 0; color: var(--cream); }
+.line { padding: 4px 0; border-bottom: 1px solid rgba(247, 240, 225, .1); }
+
+#chatForm { flex: none; }
+.chat-row { display: flex; align-items: center; gap: 6px; }
+.chat-label { flex: none; padding: 0 2px 0 2px; font-size: 13px; font-weight: 700; color: var(--cream); white-space: nowrap; }
+.chat-row input {
+  flex: 1;
+  min-width: 0;
+  border-color: var(--cta-border);
+  background: var(--field);
+}
+.chat-row input:focus-visible { outline-offset: 0; }
+.send-btn { flex: none; padding: 0 12px; }
+
+#players { display: grid; gap: 6px; overflow: auto; }
+.player-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.player-row .pname { flex: 1 1 100%; font-weight: 700; overflow-wrap: anywhere; }
+.player-row button { flex: 1 1 0; padding: 0 8px; font-size: 13px; min-height: 44px; }
+
+.muted { margin: 0; font-size: 13px; color: var(--cream); }

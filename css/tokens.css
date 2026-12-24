@@ -1,0 +1,18 @@
+:root {
+  --panel: rgba(34, 27, 23, .86);
+  --panel-strong: #221b17;
+  --cream: #f7f0e1;
+  --ink: #2b211b;
+  --cta: #f2be54;
+  --cta-hover: #ffd277;
+  --cta-border: #a87323;
+  --line: rgba(247, 240, 225, .25);
+  --grass: #78ad58;
+  --grass-dark: #67984b;
+  --path: #d8be8d;
+  --path-dark: #c2a878;
+  --water: #4f9fc9;
+  --wood: #8a5a32;
+  --wood-dark: #643e22;
+  --field: #fffaf0;
+}
